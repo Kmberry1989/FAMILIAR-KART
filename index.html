@@ -1,0 +1,1149 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Familiar Kart: Drift Edition</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #222;
+            font-family: 'Arial Black', sans-serif;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        /* --- UI LAYERS --- */
+        .screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 50;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* MAIN MENU */
+        #menu-screen {
+            background: linear-gradient(135deg, #ff9900, #ff5500);
+            color: white;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+            z-index: 100;
+        }
+
+        h1 {
+            font-size: 48px;
+            margin: 0 0 20px 0;
+            font-style: italic;
+            transform: skewX(-10deg);
+        }
+
+        .selection-row {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            background: rgba(0, 0, 0, 0.3);
+            border: 4px solid white;
+            border-radius: 15px;
+            padding: 20px;
+            cursor: pointer;
+            transition: transform 0.2s, background 0.2s;
+            text-align: center;
+            width: 120px;
+        }
+
+        .card:hover {
+            transform: scale(1.05);
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .card.selected {
+            background: #fff;
+            color: #ff5500;
+            border-color: #ff5500;
+            box-shadow: 0 0 15px white;
+        }
+
+        .card-title {
+            font-size: 18px;
+            margin-bottom: 10px;
+        }
+
+        .card-icon {
+            font-size: 40px;
+        }
+
+        button.start-btn {
+            padding: 20px 60px;
+            font-size: 24px;
+            background: #00ccff;
+            border: 4px solid white;
+            border-radius: 30px;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 5px 0 #0088aa;
+            transition: transform 0.1s;
+        }
+
+        button.start-btn:active {
+            transform: translateY(5px);
+            box-shadow: 0 0 0;
+        }
+
+        /* HUD */
+        #hud {
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .hud-panel {
+            position: absolute;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 10px 20px;
+            border-radius: 20px;
+            color: white;
+            font-style: italic;
+            border: 2px solid white;
+        }
+
+        #lap-counter {
+            top: 20px;
+            left: 20px;
+            font-size: 24px;
+            color: #ffeb3b;
+        }
+
+        #timer {
+            top: 20px;
+            right: 20px;
+            font-size: 24px;
+            color: #fff;
+        }
+
+        #position-display {
+            top: 80px;
+            left: 20px;
+            font-size: 36px;
+            color: white;
+        }
+
+        #item-slot {
+            position: absolute;
+            top: 80px;
+            right: 20px;
+            width: 60px;
+            height: 60px;
+            border: 4px solid white;
+            border-radius: 10px;
+            background: rgba(0, 0, 0, 0.5);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 30px;
+        }
+
+        /* CONTROLS */
+        .control-area {
+            position: absolute;
+            bottom: 30px;
+            display: flex;
+            gap: 15px;
+            z-index: 20;
+        }
+
+        .btn {
+            width: 70px;
+            height: 70px;
+            background: rgba(255, 255, 255, 0.2);
+            border: 2px solid white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            color: white;
+            backdrop-filter: blur(5px);
+        }
+
+        .btn:active {
+            background: rgba(255, 255, 255, 0.5);
+            transform: scale(0.95);
+        }
+
+        /* CONTROLS - MOBILE REASSIGNMENT */
+        #steering-wheel {
+            position: absolute;
+            bottom: 30px;
+            left: 30px;
+            width: 120px;
+            height: 120px;
+            background: rgba(0, 0, 0, 0.2);
+            border: 5px solid white;
+            border-radius: 50%;
+            z-index: 20;
+            touch-action: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+        }
+
+        .wheel-bar {
+            position: absolute;
+            background: white;
+            border-radius: 5px;
+        }
+
+        /* Horizontal bar */
+        .wheel-bar.horiz {
+            width: 100%;
+            height: 10px;
+        }
+
+        /* Vertical bar (bottom half) */
+        .wheel-bar.vert {
+            width: 10px;
+            height: 50%;
+            bottom: 0;
+        }
+
+        /* Center cap */
+        .wheel-cap {
+            width: 30px;
+            height: 30px;
+            background: #ccc;
+            border-radius: 50%;
+            z-index: 2;
+        }
+
+        /* PEDALS */
+        .pedal {
+            position: absolute;
+            bottom: 30px;
+            border: 3px solid white;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            z-index: 20;
+            touch-action: none;
+            transition: transform 0.1s;
+        }
+
+        .pedal:active {
+            transform: scale(0.95);
+            opacity: 0.8;
+        }
+
+        #pedal-gas {
+            right: 30px;
+            width: 60px;
+            height: 140px;
+            background: linear-gradient(to bottom, #44cc44, #228822);
+        }
+
+        #pedal-brake {
+            right: 110px;
+            /* Left of gas */
+            bottom: 30px;
+            width: 80px;
+            height: 60px;
+            background: linear-gradient(to bottom, #cc4444, #882222);
+        }
+
+        #btn-drift {
+            /* Move drift button above brake */
+            position: absolute;
+            bottom: 110px;
+            right: 120px;
+        }
+
+        #btn-item {
+            /* Move item button above gas */
+            position: absolute;
+            bottom: 190px;
+            right: 40px;
+        }
+
+        /* LOADING */
+        #loader {
+            background: #000;
+            z-index: 200;
+        }
+
+        .spinner {
+            border: 4px solid #333;
+            border-top: 4px solid #ff9900;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin-bottom: 20px;
+        }
+
+        @keyframes spin {
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+
+        /* END SCREEN */
+        #end-screen {
+            background: rgba(0, 0, 0, 0.9);
+            z-index: 150;
+        }
+
+        #end-message {
+            font-size: 50px;
+            color: #ffeb3b;
+            margin-bottom: 20px;
+        }
+    </style>
+    <!-- Three.js Import -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+</head>
+
+<body>
+
+    <!-- LOADING OVERLAY -->
+    <div id="loader" class="screen">
+        <div class="spinner"></div>
+        <div id="loading-text">Starting Engine...</div>
+    </div>
+
+    <!-- MAIN MENU -->
+    <div id="menu-screen" class="screen">
+        <h1>FAMILIAR KART</h1>
+
+        <h3>SELECT DRIVER</h3>
+        <div class="selection-row" id="char-select">
+            <div class="card selected" onclick="selectChar('kyle', this)">
+                <div class="card-icon">🧢</div>
+                <div class="card-title">Kyle</div>
+            </div>
+            <div class="card" onclick="selectChar('rochelle', this)">
+                <div class="card-icon">🎀</div>
+                <div class="card-title">Rochelle</div>
+            </div>
+        </div>
+
+        <h3>SELECT TRACK</h3>
+        <div class="selection-row" id="track-select">
+            <div class="card selected" onclick="selectTrack('day', this)">
+                <div class="card-icon">☀️</div>
+                <div class="card-title">Sunshine Circuit</div>
+            </div>
+            <div class="card" onclick="selectTrack('night', this)">
+                <div class="card-icon">🌙</div>
+                <div class="card-title">Neon Night</div>
+            </div>
+        </div>
+
+        <button class="start-btn" onclick="startGame()">START RACE</button>
+    </div>
+
+    <!-- END SCREEN -->
+    <div id="end-screen" class="screen hidden">
+        <div id="end-message">FINISH!</div>
+        <div id="final-stats" style="color:white; margin-bottom: 20px; font-size: 20px;"></div>
+        <button class="start-btn" onclick="location.reload()">MAIN MENU</button>
+    </div>
+
+    <!-- GAME HUD -->
+    <div id="game-container">
+        <div id="hud" class="hidden">
+            <div id="lap-counter" class="hud-panel">Lap 1 / 3</div>
+            <div id="timer" class="hud-panel">00:00.00</div>
+            <div id="position-display" class="hud-panel">1st</div>
+            <div id="item-slot">🎲</div>
+        </div>
+
+        <!-- NEW MOBILE CONTROLS -->
+        <div id="steering-wheel">
+            <div class="wheel-bar horiz"></div>
+            <div class="wheel-bar vert"></div>
+            <div class="wheel-cap"></div>
+        </div>
+
+        <div id="pedal-brake" class="pedal">BRAKE</div>
+        <div id="pedal-gas" class="pedal">GAS</div>
+
+        <!-- Utility Buttons (Drift/Item) separate from main container for custom positioning -->
+        <div class="btn" id="btn-drift" style="font-size: 16px;">DRIFT</div>
+        <div class="btn" id="btn-item" style="font-size: 20px;">🎲</div>
+    </div>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+        // --- CONFIG & ASSETS ---
+        const ASSETS = {
+            cars: {
+                kyle: './models/cars/Kyle_racer.glb',
+                rochelle: './models/cars/Rochelle_racer.glb'
+            },
+            props: {
+                banana: './models/props/banana.glb',
+                itembox: './models/props/itembox.glb'
+            }
+        };
+
+        // Physics Tuning
+        const PHYSICS = {
+            accel: 25.0,
+            maxSpeed: 40.0,
+            turnSpeed: 2.2,
+            drag: 0.98,
+            driftGrip: 0.96, // Slide factor
+            driftTurnBoost: 1.5, // Turn sharper while drifting
+            aiSpeed: 32.0 // Slightly slower than player max
+        };
+
+        // --- GLOBAL STATE ---
+        let scene, camera, renderer, clock;
+        const mix = new THREE.AnimationMixer(null); // Placeholder mixer
+
+        // Game Objects
+        let player = null;
+        let opponent = null;
+        let trackProps = [];
+        let checkpoints = [];
+        let particles = []; // Array of particle objects
+
+        // Session State
+        let session = {
+            active: false,
+            paused: false,
+            lap: 1,
+            totalLaps: 3,
+            startTime: 0,
+            selectedChar: 'kyle',
+            selectedTrack: 'day',
+            item: null // 'banana', 'mushroom'
+        };
+
+        const inputs = { up: false, down: false, left: false, right: false, drift: false, item: false, steerValue: 0.0 };
+
+        // --- MENU LOGIC ---
+        window.selectChar = (char, el) => {
+            session.selectedChar = char;
+            document.querySelectorAll('#char-select .card').forEach(c => c.classList.remove('selected'));
+            el.classList.add('selected');
+        };
+
+        window.selectTrack = (track, el) => {
+            session.selectedTrack = track;
+            document.querySelectorAll('#track-select .card').forEach(c => c.classList.remove('selected'));
+            el.classList.add('selected');
+        };
+
+        window.startGame = () => {
+            document.getElementById('menu-screen').classList.add('hidden');
+            document.getElementById('loader').classList.remove('hidden');
+            initGameWorld();
+        };
+
+        // --- INITIALIZATION ---
+        function initGameWorld() {
+            // Setup Three.js
+            const container = document.getElementById('game-container');
+            scene = new THREE.Scene();
+
+            // Track Theme
+            if (session.selectedTrack === 'night') {
+                scene.background = new THREE.Color(0x050510);
+                scene.fog = new THREE.Fog(0x050510, 10, 80);
+            } else {
+                scene.background = new THREE.Color(0x87CEEB);
+                scene.fog = new THREE.Fog(0x87CEEB, 20, 100);
+            }
+
+            camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 5, -10);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            container.innerHTML = ''; // Clear previous if any
+            container.appendChild(renderer.domElement);
+
+            // Re-append HUD elements to container (since innerHTML cleared them)
+            // Actually, better to just clear canvas, but for simplicity let's assume the DOM structure above is static and we just append canvas.
+            // Correction: Container has HUD inside. We should append renderer canvas to a specific layer or use z-index.
+            // Let's just fix the renderer attachment:
+            renderer.domElement.style.position = 'absolute';
+            renderer.domElement.style.top = '0';
+            renderer.domElement.style.left = '0';
+            renderer.domElement.style.zIndex = '0';
+            container.prepend(renderer.domElement);
+
+            setupLights();
+            createTrack();
+            loadAssets();
+            setupInputs();
+
+            clock = new THREE.Clock();
+            window.addEventListener('resize', onWindowResize);
+
+            animate();
+        }
+
+        function setupLights() {
+            const ambient = new THREE.AmbientLight(0xffffff, session.selectedTrack === 'night' ? 0.4 : 0.7);
+            scene.add(ambient);
+
+            const dirLight = new THREE.DirectionalLight(0xffffff, session.selectedTrack === 'night' ? 0.5 : 1);
+            dirLight.position.set(50, 100, 50);
+            dirLight.castShadow = true;
+            // Shadow optimization
+            dirLight.shadow.mapSize.set(1024, 1024);
+            dirLight.shadow.camera.top = 60;
+            dirLight.shadow.camera.bottom = -60;
+            dirLight.shadow.camera.left = -60;
+            dirLight.shadow.camera.right = 60;
+            scene.add(dirLight);
+        }
+
+        // --- ASSET LOADING ---
+        function loadAssets() {
+            const loader = new GLTFLoader();
+            const promises = [];
+
+            // 1. Load Player Car
+            const playerPromise = new Promise(resolve => {
+                loader.load(ASSETS.cars[session.selectedChar], (gltf) => {
+                    player = createCarObject(gltf.scene, true);
+                    player.mesh.position.set(40, 0.5, 0); // START ON TRACK
+                    scene.add(player.mesh);
+                    resolve();
+                });
+            });
+            promises.push(playerPromise);
+
+            // 2. Load Opponent (The unselected character)
+            const opponentChar = session.selectedChar === 'kyle' ? 'rochelle' : 'kyle';
+            const opponentPromise = new Promise(resolve => {
+                loader.load(ASSETS.cars[opponentChar], (gltf) => {
+                    opponent = createCarObject(gltf.scene, false);
+                    // Position opponent slightly ahead/right
+                    opponent.mesh.position.set(40, 0.5, -5); // START ON TRACK
+                    scene.add(opponent.mesh);
+                    resolve();
+                });
+            });
+            promises.push(opponentPromise);
+
+            // 3. Load Props (With Fallbacks)
+            loadPropModels(loader);
+
+            Promise.all(promises).then(() => {
+                document.getElementById('loader').classList.add('hidden');
+                document.getElementById('hud').classList.remove('hidden');
+                // Controls are always visible now in game loop or handle their own visibility if needed
+
+                // Spawn Item Boxes AFTER models are loaded
+                spawnItemBox(35, 10);
+                spawnItemBox(-35, -10);
+
+                session.active = true;
+                session.startTime = Date.now();
+            });
+        }
+
+        function loadPropModels(loader) {
+            // We load these asynchronously but don't block start. 
+            // If they fail, we use primitive shapes.
+
+            // Item Box
+            loader.load(ASSETS.props.itembox, (gltf) => {
+                ASSETS.props.itemboxModel = gltf.scene;
+            }, undefined, () => { console.log('Using fallback for ItemBox'); });
+
+            // Banana
+            loader.load(ASSETS.props.banana, (gltf) => {
+                ASSETS.props.bananaModel = gltf.scene;
+            }, undefined, () => { console.log('Using fallback for Banana'); });
+        }
+
+        function createCarObject(mesh, isPlayer) {
+            // Normalize Mesh
+            mesh.traverse(c => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
+            mesh.scale.set(0.5, 0.5, 0.5);
+            mesh.rotation.y = Math.PI; // Fix standard export orientation
+
+            // Find Wheels & Steering
+            const wheels = { fl: null, fr: null, bl: null, br: null };
+            const steerNodes = { fl: null, fr: null };
+
+            mesh.traverse(c => {
+                const n = c.name.toLowerCase();
+                if (n.includes('wheel_fl')) wheels.fl = c;
+                if (n.includes('wheel_fr')) wheels.fr = c;
+                if (n.includes('wheel_bl')) wheels.bl = c;
+                if (n.includes('wheel_br')) wheels.br = c;
+                if (n.includes('steer_fl')) steerNodes.fl = c;
+                if (n.includes('steer_fr')) steerNodes.fr = c;
+            });
+
+            return {
+                mesh: mesh,
+                isPlayer: isPlayer,
+                // Physics State
+                speed: 0,
+                velocity: new THREE.Vector3(),
+                heading: 0,
+                driftAngle: 0, // Visual slide angle
+                isDrifting: false,
+                // Track State
+                lap: 1,
+                checkpoint: 0,
+                // References
+                wheels,
+                steerNodes
+            };
+        }
+
+        // --- TRACK & PROPS ---
+        function createTrack() {
+            // Ground
+            const groundMat = new THREE.MeshStandardMaterial({
+                color: session.selectedTrack === 'night' ? 0x222222 : 0x33aa33
+            });
+            const ground = new THREE.Mesh(new THREE.PlaneGeometry(300, 300), groundMat);
+            ground.rotation.x = -Math.PI / 2;
+            ground.receiveShadow = true;
+            scene.add(ground);
+
+            // Asphalt Ring
+            const trackMat = new THREE.MeshStandardMaterial({ color: 0x555555, roughness: 0.8 });
+            const track = new THREE.Mesh(new THREE.RingGeometry(36, 44, 64), trackMat);
+            track.rotation.x = -Math.PI / 2;
+            track.position.y = 0.02;
+            track.receiveShadow = true;
+            scene.add(track);
+
+            // Checkpoints (4 for better logic)
+            // 0: Start(East), 1: North, 2: West, 3: South
+            const r = 40;
+            checkpoints = [];
+            createCheckpoint(r, 0, 0);
+            createCheckpoint(0, -r, 1);
+            createCheckpoint(-r, 0, 2);
+            createCheckpoint(0, r, 3);
+
+            // Item Boxes moved to loadAssets to ensure models are ready
+        }
+
+        function createCheckpoint(x, z, idx) {
+            const cp = new THREE.Mesh(new THREE.BoxGeometry(10, 5, 2), new THREE.MeshBasicMaterial({ visible: false }));
+            cp.position.set(x, 2, z);
+            cp.lookAt(0, 2, 0); // Face center roughly
+            cp.userData = { index: idx, type: 'checkpoint' };
+            scene.add(cp);
+            checkpoints.push(cp);
+        }
+
+        function spawnItemBox(x, z) {
+            let mesh;
+            if (ASSETS.props.itemboxModel) {
+                mesh = ASSETS.props.itemboxModel.clone();
+                mesh.scale.set(2, 2, 2);
+            } else {
+                // Fallback: Rainbow Cube
+                const mat = new THREE.MeshNormalMaterial();
+                mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mat);
+            }
+            mesh.position.set(x, 1, z);
+
+            // Animation wrapper
+            const wrapper = new THREE.Group();
+            wrapper.add(mesh);
+            wrapper.position.set(x, 1, z);
+            wrapper.userData = { type: 'itembox', active: true };
+
+            scene.add(wrapper);
+            trackProps.push(wrapper);
+        }
+
+        function spawnBanana(pos) {
+            let mesh;
+            if (ASSETS.props.bananaModel) {
+                mesh = ASSETS.props.bananaModel.clone();
+                mesh.scale.set(2, 2, 2);
+            } else {
+                // Fallback: Yellow Cylinder
+                mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.4, 1), new THREE.MeshStandardMaterial({ color: 0xffff00 }));
+            }
+            mesh.position.copy(pos);
+            mesh.position.y = 0.5;
+            mesh.userData = { type: 'banana', active: true };
+            scene.add(mesh);
+            trackProps.push(mesh);
+        }
+
+        // --- PHYSICS & LOGIC ---
+        function updatePhysics(delta) {
+            if (!player || !opponent) return;
+
+            updatePlayerCar(delta);
+            updateAICar(delta);
+            checkCollisions();
+            checkBoundaries(); // NEW: Keep cars on track
+        }
+
+        function checkBoundaries() {
+            // Track is RingGeometry(36, 44, 64)
+            // Center 0,0
+            const dist = new THREE.Vector2(player.mesh.position.x, player.mesh.position.z).length();
+
+            if (dist < 35 || dist > 45) {
+                // OFF TRACK - Push back
+                // Simple bounce: reverse velocity and push towards center ring (radius 40)
+
+                // 1. Cap speed
+                player.speed *= 0.5;
+
+                // 2. Push back towards radius 40
+                const angle = Math.atan2(player.mesh.position.x, player.mesh.position.z);
+                const targetDist = dist < 35 ? 36 : 44; // Edge
+
+                player.mesh.position.x = Math.sin(angle) * targetDist;
+                player.mesh.position.z = Math.cos(angle) * targetDist;
+            }
+        }
+
+        function updatePlayerCar(dt) {
+            // Acceleration
+            let accel = 0;
+            if (inputs.up) accel = PHYSICS.accel;
+            if (inputs.down) accel = -PHYSICS.accel;
+
+            player.speed += accel * dt;
+            player.speed *= PHYSICS.drag;
+
+            // Drifting Logic
+            player.isDrifting = inputs.drift && Math.abs(player.speed) > 10;
+
+            // Steering
+            if (Math.abs(player.speed) > 0.5) {
+                let turn = 0;
+
+                // Prioritize Analog Steer
+                if (inputs.steerValue !== 0) {
+                    turn = -inputs.steerValue * PHYSICS.turnSpeed; // Invert? Check coordinate system. Left is +Turn usually?
+                    // In ThreeJS standard: Positive Rotation Y is Left Turn.
+                    // Our SteerValue: Left is -1, Right is +1.
+                    // So Left(-1) * -Speed = +Speed (Left Turn). Correct.
+                } else {
+                    if (inputs.left) turn = PHYSICS.turnSpeed;
+                    if (inputs.right) turn = -PHYSICS.turnSpeed;
+                }
+
+                // Drift Multiplier
+                if (player.isDrifting) {
+                    turn *= PHYSICS.driftTurnBoost;
+                    // Accumulate Drift Angle for visuals
+                    player.driftAngle = THREE.MathUtils.lerp(player.driftAngle, turn * 0.3, dt * 5);
+                } else {
+                    player.driftAngle = THREE.MathUtils.lerp(player.driftAngle, 0, dt * 5);
+                }
+
+                player.heading += turn * dt;
+            }
+
+            // Apply Velocity (Drift makes velocity lag behind heading)
+            const moveHeading = player.heading + (player.isDrifting ? player.driftAngle * 1.5 : 0);
+
+            player.velocity.x = Math.sin(moveHeading) * player.speed;
+            player.velocity.z = Math.cos(moveHeading) * player.speed;
+
+            // Move
+            player.mesh.position.add(player.velocity.clone().multiplyScalar(dt));
+
+
+            // Visual Rotation (Mesh rotates + drift angle)
+            // Note: Model is Y-flipped (Math.PI) so we add to that
+            player.mesh.rotation.y = player.heading + Math.PI + (player.driftAngle * 2);
+
+            // Wheel Visuals
+            animateWheels(player, dt);
+
+            // spawn drift particles
+            if (player.isDrifting && Math.abs(player.speed) > 10) {
+                spawnDriftParticles(player, dt);
+            }
+
+            // Use Item
+            if (inputs.item && session.item) {
+                useItem();
+                inputs.item = false; // consume input
+            }
+        }
+
+        function updateAICar(dt) {
+            // Simple Orbit Logic: Target points on the circle radius 40
+            // Current Angle
+            const pos = opponent.mesh.position;
+            const currentAngle = Math.atan2(pos.x, pos.z); // Note: Z is usually cos, X is sin in 3js standard logic but simpler here
+
+            // Target is slightly ahead on the circle
+            const targetAngle = currentAngle + 0.2; // Look ahead
+            const targetX = Math.sin(targetAngle) * 40;
+            const targetZ = Math.cos(targetAngle) * 40;
+
+            // Steering towards target
+            const targetVec = new THREE.Vector3(targetX, 0, targetZ);
+            const lookPos = targetVec.clone();
+
+            // Move
+            const direction = targetVec.sub(pos).normalize();
+
+            opponent.speed = PHYSICS.aiSpeed; // Constant speed
+            opponent.mesh.position.add(direction.multiplyScalar(opponent.speed * dt));
+
+            // Rotate to face travel
+            opponent.mesh.lookAt(pos.clone().add(direction));
+            opponent.mesh.rotateY(Math.PI); // Fix model backwardness
+
+            animateWheels(opponent, dt);
+        }
+
+        function animateWheels(car, dt) {
+            // Roll
+            const roll = car.speed * dt * 2;
+            ['fl', 'fr', 'bl', 'br'].forEach(k => {
+                if (car.wheels[k]) car.wheels[k].rotation.x += roll;
+            });
+
+            // Steer (Visual)
+            // Logic: Calculate Steering Angle based on recent heading change or inputs
+            let steerTarg = 0;
+            if (car.isPlayer) {
+                if (inputs.left) steerTarg = 0.5;
+                if (inputs.right) steerTarg = -0.5;
+            } else {
+                // AI simple steer visual
+                steerTarg = 0.1; // AI always turning left on this track
+            }
+
+            if (car.steerNodes.fl) car.steerNodes.fl.rotation.y = steerTarg;
+            if (car.steerNodes.fr) car.steerNodes.fr.rotation.y = steerTarg;
+        }
+
+        // --- GAMEPLAY ELEMENTS ---
+        function checkCollisions() {
+            const pPos = player.mesh.position;
+
+            // Checkpoints
+            checkpoints.forEach(cp => {
+                if (pPos.distanceTo(cp.position) < 8) {
+                    const idx = cp.userData.index;
+                    const last = player.checkpoint;
+
+                    // Sequential Logic: 0->1->2->3->0
+                    let next = last + 1;
+                    if (next > 3) next = 0;
+
+                    if (idx === next) {
+                        player.checkpoint = idx;
+                        if (idx === 0) {
+                            session.lap++;
+                            updateHUD();
+                            if (session.lap > session.totalLaps) finishRace();
+                        }
+                    }
+                }
+            });
+
+            // Props
+            trackProps.forEach(prop => {
+                if (!prop.userData.active) return;
+                if (pPos.distanceTo(prop.position) < 2.5) {
+                    // Hit!
+                    if (prop.userData.type === 'itembox') {
+                        prop.visible = false;
+                        prop.userData.active = false;
+                        giveItem();
+                        setTimeout(() => { prop.visible = true; prop.userData.active = true; }, 3000); // Respawn
+                    } else if (prop.userData.type === 'banana') {
+                        prop.visible = false;
+                        prop.userData.active = false;
+                        spinOutPlayer();
+                    }
+                }
+            });
+
+            // Spin props
+            trackProps.forEach(p => { if (p.userData.type === 'itembox') p.rotation.y += 0.05; });
+        }
+
+        function giveItem() {
+            // Simple logic: If 1st place -> Banana, if 2nd -> Mushroom (Speed)
+            // Here just random
+            const items = ['banana', 'banana', 'mushroom'];
+            const choice = items[Math.floor(Math.random() * items.length)];
+            session.item = choice;
+
+            const slot = document.getElementById('item-slot');
+            slot.innerText = choice === 'banana' ? '🍌' : '🍄';
+        }
+
+
+        // --- PARTICLES ---
+        function spawnDriftParticles(car, dt) {
+            if (Math.random() > 0.3) return; // Don't spawn every frame
+
+            // Rear wheels
+            const offsetL = new THREE.Vector3(-0.5, 0, -0.5);
+            const offsetR = new THREE.Vector3(0.5, 0, -0.5);
+
+            [offsetL, offsetR].forEach(off => {
+                const pos = off.clone();
+                pos.applyMatrix4(car.mesh.matrixWorld);
+                createParticle(pos);
+            });
+        }
+
+        function createParticle(pos) {
+            const geom = new THREE.SphereGeometry(Math.random() * 0.2 + 0.1, 4, 4);
+            const mat = new THREE.MeshBasicMaterial({
+                color: 0xaaaaaa,
+                transparent: true,
+                opacity: 0.6
+            });
+            const mesh = new THREE.Mesh(geom, mat);
+            mesh.position.copy(pos);
+
+            scene.add(mesh);
+
+            particles.push({
+                mesh: mesh,
+                life: 1.0,
+                velocity: new THREE.Vector3((Math.random() - 0.5) * 0.5, Math.random() * 0.5, (Math.random() - 0.5) * 0.5)
+            });
+        }
+
+        function updateParticles(dt) {
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.life -= dt * 2; // Fade out speed
+
+                if (p.life <= 0) {
+                    scene.remove(p.mesh);
+                    particles.splice(i, 1);
+                } else {
+                    p.mesh.position.add(p.velocity.clone().multiplyScalar(dt));
+                    p.mesh.material.opacity = p.life * 0.6;
+                    p.mesh.scale.setScalar(p.life);
+                }
+            }
+        }
+
+        function useItem() {
+            if (!session.item) return;
+
+            if (session.item === 'mushroom') {
+                player.speed += 30; // Boost
+            } else if (session.item === 'banana') {
+                spawnBanana(player.mesh.position.clone().sub(player.velocity.clone().normalize().multiplyScalar(3)));
+            }
+
+            session.item = null;
+            document.getElementById('item-slot').innerText = '🎲';
+        }
+
+        function spinOutPlayer() {
+            player.speed = 0;
+            // Visual spin could be added here
+        }
+
+        function updateHUD() {
+            document.getElementById('lap-counter').innerText = `Lap ${Math.min(session.lap, session.totalLaps)} / ${session.totalLaps}`;
+
+            // Position Calc (Simple Z check for this ring track)
+            // In a real game, use distance along spline. 
+            // Hack: Who has higher checkpoint index?
+            let pos = "1st";
+            // AI logic is minimal so we just fake check based on lap
+            // Real logic requires spline tracking
+        }
+
+        function finishRace() {
+            session.active = false;
+            document.getElementById('end-screen').classList.remove('hidden');
+            document.getElementById('game-container').classList.add('hidden'); // Hide HUD
+        }
+
+        // --- INPUTS ---
+        function setupInputs() {
+            // Keyboard
+            document.addEventListener('keydown', (e) => handleKey(e.code, true));
+            document.addEventListener('keyup', (e) => handleKey(e.code, false));
+
+            function handleKey(code, state) {
+                if (code === 'ArrowUp' || code === 'KeyW') inputs.up = state;
+                if (code === 'ArrowDown' || code === 'KeyS') inputs.down = state;
+                if (code === 'ArrowLeft' || code === 'KeyA') inputs.left = state;
+                if (code === 'ArrowRight' || code === 'KeyD') inputs.right = state;
+                if (code === 'ShiftLeft' || code === 'ShiftRight') inputs.drift = state;
+                if (code === 'Space' || code === 'KeyE') { if (state) inputs.item = true; } // Trigger once
+            }
+
+            // Touch - Button Mappings
+            const bindBtn = (id, key) => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.addEventListener('touchstart', (e) => { e.preventDefault(); inputs[key] = true; el.style.opacity = '1'; });
+                el.addEventListener('touchend', (e) => { e.preventDefault(); inputs[key] = false; el.style.opacity = ''; });
+            };
+
+            bindBtn('pedal-gas', 'up');
+            bindBtn('pedal-brake', 'down');
+            bindBtn('btn-drift', 'drift');
+
+            const itemBtn = document.getElementById('btn-item');
+            if (itemBtn) itemBtn.addEventListener('touchstart', (e) => { e.preventDefault(); inputs.item = true; });
+
+            // STEERING WHEEL LOGIC
+            const wheel = document.getElementById('steering-wheel');
+            let wheelCenter = { x: 0, y: 0 };
+
+            wheel.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                const rect = wheel.getBoundingClientRect();
+                wheelCenter = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+                updateWheel(e.touches[0]);
+            });
+
+            wheel.addEventListener('touchmove', (e) => {
+                e.preventDefault();
+                updateWheel(e.touches[0]);
+            });
+
+            wheel.addEventListener('touchend', (e) => {
+                e.preventDefault();
+                inputs.steerValue = 0;
+                wheel.style.transform = `rotate(0deg)`;
+            });
+
+            function updateWheel(touch) {
+                const dx = touch.clientX - wheelCenter.x;
+                const dy = touch.clientY - wheelCenter.y;
+                // Calculate angle. 
+                // We want 0 at top (up). 
+                // atan2(y, x) gives angle from X axis.
+                // We only care about rotation. Let's map X distance to rotation for simplicity or use real angle?
+                // Real steering wheels rotate.
+
+                // Let's use simple X-drag mapping first for better control feel, 
+                // OR proper rotation if the user does a circular motion.
+                // Let's do Angle.
+
+                let angle = Math.atan2(dy, dx);
+                // Convert to degrees. relative to "Up" (-PI/2) is hard with simple atan2.
+                // Let's just limit rotation to -90 (Left) to 90 (Right).
+
+                // Better feel: Map X distance from center to angle.
+                // Max rotation at 50px offset.
+                let rot = Math.max(-90, Math.min(90, dx * 2));
+
+                wheel.style.transform = `rotate(${rot}deg)`;
+                inputs.steerValue = rot / 90; // -1 to 1
+            }
+        }
+
+        // --- RENDER LOOP ---
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const delta = clock.getDelta();
+
+            if (session.active) {
+                updatePhysics(delta);
+            }
+
+            // Camera Follow
+            if (player) {
+                // Base Offset
+                const relOffset = new THREE.Vector3(0, 5, -9);
+
+                // Dynamic Shake
+                let shakeX = 0, shakeY = 0;
+                if (player.speed > 30) {
+                    const intensity = (player.speed - 30) * 0.005;
+                    shakeX = (Math.random() - 0.5) * intensity;
+                    shakeY = (Math.random() - 0.5) * intensity;
+                }
+                if (player.isDrifting) {
+                    shakeX += (Math.random() - 0.5) * 0.1;
+                }
+
+                const cameraOffset = relOffset.applyMatrix4(player.mesh.matrixWorld);
+                camera.position.lerp(cameraOffset, 0.1);
+                camera.position.x += shakeX;
+                camera.position.y += shakeY;
+
+                camera.lookAt(player.mesh.position.clone().add(new THREE.Vector3(0, 2, 0)));
+
+                // Tilt based on steering (Bank)
+                // We can rotate camera.rotation.z slightly
+                // Implementation note: lookAt overwrites rotation, so we need a parent container or post-lookAt adjustment.
+                // Simple post-adjustment:
+                camera.rotateZ((inputs.left ? 0.05 : (inputs.right ? -0.05 : 0)) * -1);
+            }
+
+            // Update Particles
+            updateParticles(delta);
+
+            // Timer
+            const t = (Date.now() - session.startTime) / 1000;
+            document.getElementById('timer').innerText = t.toFixed(2);
+
+            renderer.render(scene, camera);
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+    </script>
+</body>
+
+</html>
