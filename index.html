@@ -340,7 +340,7 @@
 <body>
 
     <!-- LOADING OVERLAY -->
-    <div id="loader" class="screen">
+    <div id="loader" class="screen hidden">
         <div class="spinner"></div>
         <div id="loading-text">Starting Engine...</div>
     </div>
@@ -499,13 +499,8 @@
             renderer = new THREE.WebGLRenderer({ antialias: true });
             renderer.setSize(window.innerWidth, window.innerHeight);
             renderer.shadowMap.enabled = true;
-            container.innerHTML = ''; // Clear previous if any
-            container.appendChild(renderer.domElement);
-
-            // Re-append HUD elements to container (since innerHTML cleared them)
-            // Actually, better to just clear canvas, but for simplicity let's assume the DOM structure above is static and we just append canvas.
-            // Correction: Container has HUD inside. We should append renderer canvas to a specific layer or use z-index.
-            // Let's just fix the renderer attachment:
+            // Preserve existing HUD and control DOM inside #game-container; don't clear innerHTML
+            // Insert renderer canvas without removing UI elements so controls remain available to setupInputs()
             renderer.domElement.style.position = 'absolute';
             renderer.domElement.style.top = '0';
             renderer.domElement.style.left = '0';
@@ -515,7 +510,6 @@
             setupLights();
             createTrack();
             loadAssets();
-            setupInputs();
 
             clock = new THREE.Clock();
             window.addEventListener('resize', onWindowResize);
@@ -541,30 +535,57 @@
 
         // --- ASSET LOADING ---
         function loadAssets() {
+            console.log('Starting asset loading...');
             const loader = new GLTFLoader();
             const promises = [];
 
             // 1. Load Player Car
-            const playerPromise = new Promise(resolve => {
-                loader.load(ASSETS.cars[session.selectedChar], (gltf) => {
-                    player = createCarObject(gltf.scene, true);
-                    player.mesh.position.set(40, 0.5, 0); // START ON TRACK
-                    scene.add(player.mesh);
-                    resolve();
-                });
+            const playerCarPath = ASSETS.cars[session.selectedChar];
+            console.log('Loading player car:', playerCarPath);
+            const playerPromise = new Promise((resolve, reject) => {
+                loader.load(
+                    playerCarPath,
+                    (gltf) => {
+                        console.log('Player car loaded successfully');
+                        player = createCarObject(gltf.scene, true);
+                        player.mesh.position.set(40, 0.5, 0); // START ON TRACK
+                        scene.add(player.mesh);
+                        resolve();
+                    },
+                    (progress) => {
+                        console.log('Player car progress:', (progress.loaded / progress.total * 100).toFixed(2) + '%');
+                    },
+                    (error) => {
+                        console.error('Failed to load player car:', error);
+                        reject(error);
+                    }
+                );
             });
             promises.push(playerPromise);
 
             // 2. Load Opponent (The unselected character)
             const opponentChar = session.selectedChar === 'kyle' ? 'rochelle' : 'kyle';
-            const opponentPromise = new Promise(resolve => {
-                loader.load(ASSETS.cars[opponentChar], (gltf) => {
-                    opponent = createCarObject(gltf.scene, false);
-                    // Position opponent slightly ahead/right
-                    opponent.mesh.position.set(40, 0.5, -5); // START ON TRACK
-                    scene.add(opponent.mesh);
-                    resolve();
-                });
+            const opponentCarPath = ASSETS.cars[opponentChar];
+            console.log('Loading opponent car:', opponentCarPath);
+            const opponentPromise = new Promise((resolve, reject) => {
+                loader.load(
+                    opponentCarPath,
+                    (gltf) => {
+                        console.log('Opponent car loaded successfully');
+                        opponent = createCarObject(gltf.scene, false);
+                        // Position opponent slightly ahead/right
+                        opponent.mesh.position.set(40, 0.5, -5); // START ON TRACK
+                        scene.add(opponent.mesh);
+                        resolve();
+                    },
+                    (progress) => {
+                        console.log('Opponent car progress:', (progress.loaded / progress.total * 100).toFixed(2) + '%');
+                    },
+                    (error) => {
+                        console.error('Failed to load opponent car:', error);
+                        reject(error);
+                    }
+                );
             });
             promises.push(opponentPromise);
 
@@ -572,8 +593,11 @@
             loadPropModels(loader);
 
             Promise.all(promises).then(() => {
-                document.getElementById('loader').classList.add('hidden');
-                document.getElementById('hud').classList.remove('hidden');
+                console.log('All assets loaded successfully!');
+                const loader = document.getElementById('loader');
+                const hud = document.getElementById('hud');
+                if (loader) loader.classList.add('hidden');
+                if (hud) hud.classList.remove('hidden');
                 // Controls are always visible now in game loop or handle their own visibility if needed
 
                 // Spawn Item Boxes AFTER models are loaded
@@ -582,6 +606,13 @@
 
                 session.active = true;
                 session.startTime = Date.now();
+                
+                // Setup inputs after game is ready
+                setupInputs();
+            }).catch((error) => {
+                console.error('Failed to load game assets:', error);
+                document.getElementById('loading-text').textContent = 'Error loading assets. Check console.';
+                document.getElementById('loading-text').style.color = '#ff0000';
             });
         }
 
@@ -603,7 +634,7 @@
         function createCarObject(mesh, isPlayer) {
             // Normalize Mesh
             mesh.traverse(c => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
-            mesh.scale.set(0.5, 0.5, 0.5);
+            mesh.scale.set(1.5, 1.5, 1.5);
             mesh.rotation.y = Math.PI; // Fix standard export orientation
 
             // Find Wheels & Steering
@@ -1041,6 +1072,10 @@
 
             // STEERING WHEEL LOGIC
             const wheel = document.getElementById('steering-wheel');
+            if (!wheel) {
+                console.error('Steering wheel element not found!');
+                return;
+            }
             let wheelCenter = { x: 0, y: 0 };
 
             wheel.addEventListener('touchstart', (e) => {
@@ -1064,24 +1099,7 @@
             function updateWheel(touch) {
                 const dx = touch.clientX - wheelCenter.x;
                 const dy = touch.clientY - wheelCenter.y;
-                // Calculate angle. 
-                // We want 0 at top (up). 
-                // atan2(y, x) gives angle from X axis.
-                // We only care about rotation. Let's map X distance to rotation for simplicity or use real angle?
-                // Real steering wheels rotate.
-
-                // Let's use simple X-drag mapping first for better control feel, 
-                // OR proper rotation if the user does a circular motion.
-                // Let's do Angle.
-
-                let angle = Math.atan2(dy, dx);
-                // Convert to degrees. relative to "Up" (-PI/2) is hard with simple atan2.
-                // Let's just limit rotation to -90 (Left) to 90 (Right).
-
-                // Better feel: Map X distance from center to angle.
-                // Max rotation at 50px offset.
                 let rot = Math.max(-90, Math.min(90, dx * 2));
-
                 wheel.style.transform = `rotate(${rot}deg)`;
                 inputs.steerValue = rot / 90; // -1 to 1
             }
