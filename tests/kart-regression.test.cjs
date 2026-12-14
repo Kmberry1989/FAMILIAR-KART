@@ -2,10 +2,10 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
-const html=fs.readFileSync('index.html','utf8');
+const html=fs.readFileSync(process.env.KART_SOURCE || 'index.html','utf8');
 const extract=(name,next)=>html.slice(html.indexOf(`function ${name}(`),html.indexOf(`function ${next}(`));
 function speedAfter(fps) {
- const context={inputs:{},PHYSICS:{accel:25,drag:.98,maxSpeed:40},player:{speed:20,heading:0,driftAngle:0,velocity:{clone(){return {multiplyScalar(){return {}}}}},mesh:{position:{add(){}},rotation:{}}},animateWheels(){},spawnDriftParticles(){},session:{},Math};
+ const context={inputs:{},PHYSICS:{accel:25,drag:.98,maxSpeed:40},player:{speed:20,heading:0,driftAngle:0,velocity:{clone(){return {multiplyScalar(){return {}}}}},mesh:{position:{add(){}},rotation:{}}},animateWheels(){},spawnDriftParticles(){},session:{},THREE:{MathUtils:{lerp:(a,b,t)=>a+(b-a)*t}},Math};
  vm.createContext(context);
  vm.runInContext(extract('updatePlayerCar','updateAICar'),context);
  for(let i=0;i<fps;i++)context.updatePlayerCar(1/fps);
