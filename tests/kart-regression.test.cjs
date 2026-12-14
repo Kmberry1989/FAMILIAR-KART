@@ -37,3 +37,14 @@ test('cancelled pointer releases throttle and ignores unrelated pointer releases
  gas.events.pointerup(e(2));assert.equal(context.inputs.up,true);
  gas.events.pointercancel(e(1));assert.equal(context.inputs.up,false);
 });
+
+test('race position tracks forward laps across the start line and reverse travel',()=>{
+ const context={Math};vm.createContext(context);vm.runInContext(extract('raceProgress','updateHUD'),context);
+ const car={mesh:{position:{x:40,z:0}}};
+ assert.equal(context.raceProgress(car),0);
+ for(const angle of [Math.PI/2,Math.PI,Math.PI*1.5,Math.PI*2,Math.PI*2.5]) {
+   car.mesh.position={x:40*Math.cos(angle),z:-40*Math.sin(angle)};
+   assert.ok(Math.abs(context.raceProgress(car)-angle)<1e-9);
+ }
+ car.mesh.position={x:40,z:0};assert.ok(Math.abs(context.raceProgress(car)-Math.PI*2)<1e-9);
+});

@@ -779,6 +779,7 @@
             updateAICar(delta);
             checkCollisions();
             checkBoundaries(); // NEW: Keep cars on track
+            updateHUD();
         }
 
         function checkBoundaries() {
@@ -1049,15 +1050,22 @@
             // Visual spin could be added here
         }
 
+        function raceProgress(car) {
+            const angle = Math.atan2(-car.mesh.position.z, car.mesh.position.x);
+            if (car.lastRaceAngle === undefined) {
+                car.trackProgress = (angle + Math.PI * 2) % (Math.PI * 2);
+            } else {
+                car.trackProgress += Math.atan2(Math.sin(angle - car.lastRaceAngle), Math.cos(angle - car.lastRaceAngle));
+            }
+            car.lastRaceAngle = angle;
+            return car.trackProgress;
+        }
+
         function updateHUD() {
             document.getElementById('lap-counter').innerText = `Lap ${Math.min(session.lap, session.totalLaps)} / ${session.totalLaps}`;
-
-            // Position Calc (Simple Z check for this ring track)
-            // In a real game, use distance along spline. 
-            // Hack: Who has higher checkpoint index?
-            let pos = "1st";
-            // AI logic is minimal so we just fake check based on lap
-            // Real logic requires spline tracking
+            if (player && opponent) {
+                document.getElementById('position-display').textContent = raceProgress(player) >= raceProgress(opponent) ? '1st' : '2nd';
+            }
         }
 
         function finishRace() {
