@@ -325,6 +325,16 @@
             color: #ffeb3b;
             margin-bottom: 20px;
         }
+        #loading-text { max-width: 32rem; padding: 1rem; text-align: center; color: white; }
+        @media (max-width: 600px), (max-height: 700px) {
+            h1 { font-size: clamp(24px, 7vw, 40px); margin-bottom: 8px; }
+            h3 { margin: 10px 0; }
+            .selection-row { gap: 12px; margin-bottom: 12px; }
+            .card { width: min(26vw, 110px); padding: 10px; }
+            .card-icon { font-size: 30px; }
+            .card-title { font-size: 16px; }
+            button.start-btn { padding: 12px 30px; font-size: 20px; }
+        }
     </style>
     <!-- Three.js Import -->
     <script type="importmap">
@@ -342,7 +352,8 @@
     <!-- LOADING OVERLAY -->
     <div id="loader" class="screen hidden">
         <div class="spinner"></div>
-        <div id="loading-text">Starting Engine...</div>
+        <div id="loading-text" role="status">Starting Engine...</div>
+        <button id="retry-start" class="start-btn hidden" onclick="location.reload()">MAIN MENU</button>
     </div>
 
     <!-- MAIN MENU -->
@@ -475,8 +486,22 @@
         window.startGame = () => {
             document.getElementById('menu-screen').classList.add('hidden');
             document.getElementById('loader').classList.remove('hidden');
-            initGameWorld();
+            try {
+                initGameWorld();
+            } catch (error) {
+                showLoadError(error);
+            }
         };
+
+        function showLoadError(error) {
+            session.active = false;
+            document.querySelector('#loader .spinner').classList.add('hidden');
+            document.getElementById('loading-text').textContent = /webgl|graphics context/i.test(String(error?.message || error))
+                ? '3D graphics are unavailable. Enable browser graphics acceleration or try another supported device.'
+                : 'The race could not load. Check your connection and return to the menu to try again.';
+            document.getElementById('retry-start').classList.remove('hidden');
+            console.error('Race startup failed:', error);
+        }
 
         // --- INITIALIZATION ---
         function initGameWorld() {
@@ -611,8 +636,7 @@
                 setupInputs();
             }).catch((error) => {
                 console.error('Failed to load game assets:', error);
-                document.getElementById('loading-text').textContent = 'Error loading assets. Check console.';
-                document.getElementById('loading-text').style.color = '#ff0000';
+                showLoadError(error);
             });
         }
 
@@ -785,7 +809,8 @@
             if (inputs.down) accel = -PHYSICS.accel;
 
             player.speed += accel * dt;
-            player.speed *= PHYSICS.drag;
+            player.speed *= Math.pow(PHYSICS.drag, dt * 60);
+            player.speed = Math.max(-PHYSICS.maxSpeed, Math.min(PHYSICS.maxSpeed, player.speed));
 
             // Drifting Logic
             player.isDrifting = inputs.drift && Math.abs(player.speed) > 10;
@@ -996,6 +1021,8 @@
 
                 if (p.life <= 0) {
                     scene.remove(p.mesh);
+                    p.mesh.geometry.dispose();
+                    p.mesh.material.dispose();
                     particles.splice(i, 1);
                 } else {
                     p.mesh.position.add(p.velocity.clone().multiplyScalar(dt));
@@ -1055,61 +1082,76 @@
                 if (code === 'Space' || code === 'KeyE') { if (state) inputs.item = true; } // Trigger once
             }
 
-            // Touch - Button Mappings
+            // Capture each control's own pointer so pedals and wheel work together.
+            const wheel = document.getElementById('steering-wheel');
+            const resetInputs = () => {
+                for (const key of Object.keys(inputs)) inputs[key] = key === 'steerValue' ? 0 : false;
+                for (const id of ['pedal-gas', 'pedal-brake', 'btn-drift', 'btn-item']) {
+                    document.getElementById(id).style.opacity = '';
+                }
+                if (wheel) wheel.style.transform = 'rotate(0deg)';
+            };
+            window.addEventListener('blur', resetInputs);
+            document.addEventListener('visibilitychange', () => {
+                if (document.hidden) resetInputs();
+            });
             const bindBtn = (id, key) => {
                 const el = document.getElementById(id);
-                if (!el) return;
-                el.addEventListener('touchstart', (e) => { e.preventDefault(); inputs[key] = true; el.style.opacity = '1'; });
-                el.addEventListener('touchend', (e) => { e.preventDefault(); inputs[key] = false; el.style.opacity = ''; });
+                let heldPointer = null;
+                el.addEventListener('pointerdown', e => {
+                    if (heldPointer !== null) return;
+                    e.preventDefault();
+                    heldPointer = e.pointerId;
+                    el.setPointerCapture(e.pointerId);
+                    inputs[key] = true;
+                    el.style.opacity = '1';
+                });
+                const release = e => {
+                    if (e.pointerId !== heldPointer) return;
+                    heldPointer = null;
+                    inputs[key] = false;
+                    el.style.opacity = '';
+                };
+                for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(name, release);
+                window.addEventListener('blur', () => { heldPointer = null; });
+                document.addEventListener('visibilitychange', () => { if (document.hidden) heldPointer = null; });
             };
-
             bindBtn('pedal-gas', 'up');
             bindBtn('pedal-brake', 'down');
             bindBtn('btn-drift', 'drift');
-
-            const itemBtn = document.getElementById('btn-item');
-            if (itemBtn) itemBtn.addEventListener('touchstart', (e) => { e.preventDefault(); inputs.item = true; });
-
-            // STEERING WHEEL LOGIC
-            const wheel = document.getElementById('steering-wheel');
-            if (!wheel) {
-                console.error('Steering wheel element not found!');
-                return;
-            }
-            let wheelCenter = { x: 0, y: 0 };
-
-            wheel.addEventListener('touchstart', (e) => {
-                e.preventDefault();
+            bindBtn('btn-item', 'item');
+            let wheelPointer = null;
+            const updateWheel = e => {
+                if (e.pointerId !== wheelPointer) return;
                 const rect = wheel.getBoundingClientRect();
-                wheelCenter = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
-                updateWheel(e.touches[0]);
-            });
-
-            wheel.addEventListener('touchmove', (e) => {
-                e.preventDefault();
-                updateWheel(e.touches[0]);
-            });
-
-            wheel.addEventListener('touchend', (e) => {
-                e.preventDefault();
-                inputs.steerValue = 0;
-                wheel.style.transform = `rotate(0deg)`;
-            });
-
-            function updateWheel(touch) {
-                const dx = touch.clientX - wheelCenter.x;
-                const dy = touch.clientY - wheelCenter.y;
-                let rot = Math.max(-90, Math.min(90, dx * 2));
+                const rot = Math.max(-90, Math.min(90, (e.clientX - rect.left - rect.width / 2) * 2));
                 wheel.style.transform = `rotate(${rot}deg)`;
-                inputs.steerValue = rot / 90; // -1 to 1
-            }
+                inputs.steerValue = rot / 90;
+            };
+            wheel.addEventListener('pointerdown', e => {
+                if (wheelPointer !== null) return;
+                e.preventDefault();
+                wheelPointer = e.pointerId;
+                wheel.setPointerCapture(e.pointerId);
+                updateWheel(e);
+            });
+            wheel.addEventListener('pointermove', updateWheel);
+            const releaseWheel = e => {
+                if (e.pointerId !== wheelPointer) return;
+                wheelPointer = null;
+                inputs.steerValue = 0;
+                wheel.style.transform = 'rotate(0deg)';
+            };
+            for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) wheel.addEventListener(name, releaseWheel);
+            window.addEventListener('blur', () => { wheelPointer = null; });
+            document.addEventListener('visibilitychange', () => { if (document.hidden) wheelPointer = null; });
         }
 
         // --- RENDER LOOP ---
         function animate() {
             requestAnimationFrame(animate);
 
-            const delta = clock.getDelta();
+            const delta = Math.min(clock.getDelta(), 0.05);
 
             if (session.active) {
                 updatePhysics(delta);
@@ -1149,7 +1191,7 @@
             updateParticles(delta);
 
             // Timer
-            const t = (Date.now() - session.startTime) / 1000;
+            const t = session.startTime ? (Date.now() - session.startTime) / 1000 : 0;
             document.getElementById('timer').innerText = t.toFixed(2);
 
             renderer.render(scene, camera);
