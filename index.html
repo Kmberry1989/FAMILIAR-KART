@@ -810,7 +810,6 @@
 
             player.speed += accel * dt;
             player.speed *= Math.pow(PHYSICS.drag, dt * 60);
-            player.speed = Math.max(-PHYSICS.maxSpeed, Math.min(PHYSICS.maxSpeed, player.speed));
 
             // Drifting Logic
             player.isDrifting = inputs.drift && Math.abs(player.speed) > 10;
@@ -1063,6 +1062,7 @@
 
         function finishRace() {
             session.active = false;
+            document.getElementById('final-stats').textContent = `${session.totalLaps} laps · ${((Date.now() - session.startTime) / 1000).toFixed(2)} seconds`;
             document.getElementById('end-screen').classList.remove('hidden');
             document.getElementById('game-container').classList.add('hidden'); // Hide HUD
         }
@@ -1192,7 +1192,7 @@
 
             // Timer
             const t = session.startTime ? (Date.now() - session.startTime) / 1000 : 0;
-            document.getElementById('timer').innerText = t.toFixed(2);
+            if (session.active) document.getElementById('timer').innerText = t.toFixed(2);
 
             renderer.render(scene, camera);
         }
